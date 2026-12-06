@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { CustomerPortal } from '@/components/account/CustomerPortal'
 import { Login } from '@/components/account/Login'
@@ -9,6 +9,7 @@ import { Checkout } from '@/components/checkout/Checkout'
 import { Success } from '@/components/checkout/Success'
 import { BannerCarousel } from '@/components/layout/BannerCarousel'
 import { BottomNav, type NavId } from '@/components/layout/BottomNav'
+import { CatalogTools } from '@/components/layout/CatalogTools'
 import { CategoryBar } from '@/components/layout/CategoryBar'
 import { CategoryDrawer } from '@/components/layout/CategoryDrawer'
 import { Header } from '@/components/layout/Header'
@@ -17,12 +18,15 @@ import { ProductItem } from '@/components/product/ProductItem'
 import { Skeleton } from '@/components/product/Skeleton'
 import { DEMO_BANNERS } from '@/config/store'
 import { api } from '@/lib/api'
-import { buildCategories, isOutOfStock, media, searchSuggestions } from '@/lib/catalog'
+import { useBackClose } from '@/lib/back-close'
+import { NO_STOCK_LIMIT, cartStore, reconcileCart } from '@/lib/cart-store'
+import { buildCategories, isOutOfStock, media, productPrice, searchSuggestions, sortProducts, type SortMode } from '@/lib/catalog'
 import { clearCustomer, saveCustomer, useCustomer } from '@/lib/customer-store'
 import { groupTotal, isWeightUnit } from '@/lib/format'
 import { magicOrb } from '@/lib/magic-orb'
+import { closeProduct, openProduct, useOpenProductId } from '@/lib/product-url'
 import type {
-  Banner, CartItem, Customer, InitialData, OrderForm, PlacedOrder, Product,
+  Banner, Customer, InitialData, OrderForm, PlacedOrder, Product,
   ProductsResponse, StoreInfo, TopProductsResponse, Unit, Variant,
 } from '@/lib/types'
 
@@ -42,7 +46,9 @@ export function Storefront({ initial }: { initial: InitialData }) {
   const [selTop,    setSelTop]   = useState<number | null>(null)
   const [selSub,    setSelSub]   = useState<number | null>(null)
 
-  const [cart,      setCart]     = useState<CartItem[]>([])
+  // Saved in localStorage (lux_cart) and re-checked against the catalog below.
+  const { value: cart, ready: cartReady } = useSyncExternalStore(cartStore.subscribe, cartStore.getSnapshot, cartStore.getServerSnapshot)
+  const setCart = cartStore.set
   const [cartOpen,  setCartOpen] = useState(false)
   const [chkOpen,   setChkOpen]  = useState(false)
   const [subbing,   setSubbing]  = useState(false)
@@ -54,7 +60,14 @@ export function Storefront({ initial }: { initial: InitialData }) {
   const [srchOpen,  setSrchOpen] = useState(false)
   const [drawerOpen,  setDrawer]    = useState(false)
   const [navActive,   setNavActive] = useState<NavId>('home')
-  const [detailProd,  setDetail]    = useState<Product | null>(null)
+  // The open product is ?p=<id> in the URL (shareable; Back closes it).
+  const detailId = useOpenProductId()
+
+  const [sort,     setSort]     = useState<SortMode>('default')
+  const [priceMin, setPriceMin] = useState('')
+  const [priceMax, setPriceMax] = useState('')
+  const toolsActive = sort !== 'default' || priceMin !== '' || priceMax !== ''
+  const resetTools = () => { setSort('default'); setPriceMin(''); setPriceMax('') }
 
   const navCartRef = useRef<HTMLDivElement>(null)
 
@@ -66,6 +79,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
   const pageTitleRef = useRef<HTMLHeadingElement>(null)
 
   const products = useMemo(() => catalog.results || [], [catalog])
+  const detailProd = useMemo(() => detailId == null ? null : products.find(p => p.id === detailId) ?? null, [detailId, products])
   const showImages = catalog.show_images !== false
   const catImgs = useMemo(() => Object.fromEntries((catalog.category_images || []).map(c => [c.id, c.image])) as Record<number, string>, [catalog])
   const cats = useMemo(() => buildCategories(products), [products])
@@ -99,6 +113,25 @@ export function Storefront({ initial }: { initial: InitialData }) {
     return () => { cancelled = true }
   }, [code, catalogFor, failedFor])
 
+  // The saved cart may be days old: refresh prices and stock from the catalog
+  // (also after login, when the customer's own prices arrive).
+  useEffect(() => {
+    if (!cartReady || loading) return
+    cartStore.set(c => reconcileCart(c, products))
+  }, [cartReady, loading, products])
+
+  // A shared link to a product that no longer exists: drop it from the URL.
+  useEffect(() => {
+    if (detailId != null && !loading && !detailProd) closeProduct()
+  }, [detailId, loading, detailProd])
+
+  // Back button closes these sheets instead of leaving the site.
+  useBackClose(cartOpen,   () => setCartOpen(false))
+  useBackClose(chkOpen,    () => setChkOpen(false))
+  useBackClose(loginOpen,  () => setLoginOpen(false))
+  useBackClose(portalOpen, () => setPortal(false))
+  useBackClose(drawerOpen, () => setDrawer(false))
+
   // dukonline.uz "Online do'kon → Bannerlar" bo'limidan yuklangan rasmlar bo'lsa
   // o'shalar ko'rsatiladi, hali hech narsa yuklanmagan bo'lsa — namuna rasmlar.
   const banners = useMemo<Banner[]>(() => {
@@ -129,8 +162,14 @@ export function Storefront({ initial }: { initial: InitialData }) {
     if (selSub)      l = l.filter(p => p.category_id === selSub)
     else if (selTop) l = l.filter(p => p.category_id === selTop || p.category_parent_id === selTop)
     if (search)      l = l.filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
-    return l
-  }, [products, selTop, selSub, search])
+    const lo = priceMin ? Number(priceMin) : null
+    const hi = priceMax ? Number(priceMax) : null
+    if (lo != null || hi != null) l = l.filter(p => {
+      const price = productPrice(p)
+      return price != null && (lo == null || price >= lo) && (hi == null || price <= hi)
+    })
+    return sortProducts(l, sort)
+  }, [products, selTop, selSub, search, priceMin, priceMax, sort])
 
   // Qidiruv aniq mos kelmasa — nom/kategoriya so'zlari ustma-ust tushgan mahsulotlarni taklif qilamiz
   const searchFallback = useMemo(() => {
@@ -141,14 +180,15 @@ export function Storefront({ initial }: { initial: InitialData }) {
   // "Barchasi" ko'rinishida mahsulotlarni top-kategoriya bo'yicha bo'limlarga guruhlash
   // (scroll qilganda cat-bar'da tegishli kategoriya avtomatik yoritiladi)
   const groupedSections = useMemo(() => {
-    if (selTop !== null || search || topCats.length === 0) return null
+    // Sorted or price-filtered: one flat list, so "cheapest first" means the whole catalog.
+    if (selTop !== null || search || toolsActive || topCats.length === 0) return null
     const byCat = new Map<number, Product[]>(topCats.map(c => [c.id, []]))
     filtered.forEach(p => {
       const topId = p.category_parent_id || p.category_id
       if (topId != null && byCat.has(topId)) byCat.get(topId)!.push(p)
     })
     return topCats.map(c => ({ cat: c, items: byCat.get(c.id) || [] })).filter(g => g.items.length > 0)
-  }, [filtered, topCats, selTop, search])
+  }, [filtered, topCats, selTop, search, toolsActive])
 
   useEffect(() => {
     if (!groupedSections || groupedSections.length === 0) return
@@ -170,6 +210,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
 
   const goToCat = (id: number) => {
     if (selTop !== null) { setSelTop(null); setSelSub(null) }
+    if (toolsActive) resetTools()   // category sections exist only in the unsorted view
     setActiveCat(String(id))
     setScrollReq(r => ({ id, n: (r?.n ?? 0) + 1 }))
   }
@@ -205,7 +246,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
     setCart(c => {
       const ex = c.find(x => x.key === key)
       if (ex) { if (ex.qty >= max) return c; return c.map(x => x.key === key ? { ...x, qty: Math.min(x.qty + qty, max) } : x) }
-      return [...c, { key, product_id: p.id, unit_id: unit?.unit_id, variant_id: null, variant_name: '', unit_name: unit?.unit_name || 'dona', weight, name: p.name, price: unit?.price as number, currency: unit?.currency || '', cur_price: unit?.cur_price, qty: Math.min(qty, max), maxQty: max, image: p.image }]
+      return [...c, { key, product_id: p.id, unit_id: unit?.unit_id, variant_id: null, variant_name: '', unit_name: unit?.unit_name || 'dona', weight, name: p.name, price: unit?.price as number, currency: unit?.currency || '', cur_price: unit?.cur_price, qty: Math.min(qty, max), maxQty: max === Infinity ? NO_STOCK_LIMIT : max, image: p.image }]
     })
     _orbBounce(fromEl)
   }
@@ -217,7 +258,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
     setCart(c => {
       const ex = c.find(x => x.key === key)
       if (ex) return c.map(x => x.key === key ? { ...x, qty: Math.min(x.qty + qty, max) } : x)
-      return [...c, { key, product_id: p.id, unit_id: null, variant_id: variant.id, variant_name: variant.name, unit_name: 'dona', name: p.name, price: variant.price, currency: variant.currency || '', cur_price: variant.cur_price, qty, maxQty: max === Infinity ? 9999 : max, image: p.image }]
+      return [...c, { key, product_id: p.id, unit_id: null, variant_id: variant.id, variant_name: variant.name, unit_name: 'dona', name: p.name, price: variant.price, currency: variant.currency || '', cur_price: variant.cur_price, qty, maxQty: max === Infinity ? NO_STOCK_LIMIT : max, image: p.image }]
     })
     _orbBounce(fromEl)
   }
@@ -239,14 +280,16 @@ export function Storefront({ initial }: { initial: InitialData }) {
         }))
       }
       const order = await api<PlacedOrder>('/orders', { method: 'POST', body: JSON.stringify(body) })
-      setCart([]); setChkOpen(false); setDone(order)
+      setCart(() => []); setChkOpen(false); setDone(order)
     } catch (e) { alert((e as Error).message) } finally { setSubbing(false) }
   }
 
   const catName = (selSub || selTop) ? cats.find(c => c.id === (selSub || selTop))?.name : null
 
+  const showDetail = (p: Product) => openProduct(p.id)
+
   const item = (p: Product) => <ProductItem key={p.id} p={p} onAdd={addToCart} setQty={updQty} cart={cart} showImages={showImages}
-    onDetail={setDetail}/>
+    onDetail={showDetail}/>
 
   return <div>
 
@@ -267,8 +310,12 @@ export function Storefront({ initial }: { initial: InitialData }) {
         {!loading && <span>{filtered.length} ta mahsulot</span>}
       </h1>
 
+      {!loading && !error && products.length > 0 && <CatalogTools
+        sort={sort} setSort={setSort} priceMin={priceMin} priceMax={priceMax}
+        setPriceMin={setPriceMin} setPriceMax={setPriceMax} onReset={resetTools} active={toolsActive}/>}
+
       {/* Top tovarlar (tavsiya) — faqat bosh sahifada (filtr/qidiruvsiz) */}
-      {!loading && !error && !search && selTop == null && selSub == null && topProducts.length > 0 && (
+      {!loading && !error && !search && !toolsActive && selTop == null && selSub == null && topProducts.length > 0 && (
         <div className="top-rail-wrap">
           <div className="top-rail-head">
             <h2>Top tovarlar</h2>
@@ -281,7 +328,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="#fff" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                   TOP
                 </div>
-                <ProductItem p={p} onAdd={addToCart} setQty={updQty} cart={cart} showImages={showImages} onDetail={setDetail}/>
+                <ProductItem p={p} onAdd={addToCart} setQty={updQty} cart={cart} showImages={showImages} onDetail={showDetail}/>
               </div>))}
           </div>
         </div>)}
@@ -295,6 +342,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
       {!loading && !error && filtered.length === 0 && searchFallback.length === 0 && <div className="product-grid"><div className="state-center">
         <div className="state-emoji">🔍</div>
         <div className="state-text">Mahsulot topilmadi</div>
+        {toolsActive && <button className="ct-reset state-reset" onClick={resetTools}>Saralash va narxni tozalash</button>}
       </div></div>}
       {!loading && !error && filtered.length === 0 && searchFallback.length > 0 && (
         <div>
@@ -346,15 +394,16 @@ export function Storefront({ initial }: { initial: InitialData }) {
 
     {/* ── Product Detail ───────────────────── */}
     {detailProd && <ProductDetail
+      key={detailProd.id}
       product={detailProd}
-      onClose={() => setDetail(null)}
+      onClose={closeProduct}
       onAdd={addToCart}
       onAddVariant={addVariantToCart}
       cart={cart}
       allProducts={products}
       setCartQty={updQty}
       showImages={showImages}
-      onSelect={setDetail}/>}
+      onSelect={showDetail}/>}
 
     {/* ── Category Drawer ───────────────────── */}
     <CategoryDrawer
@@ -367,7 +416,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
       active={navActive}
       count={count}
       cartIconRef={navCartRef}
-      onHome={() => { setSelTop(null); setSelSub(null); setActiveCat(null); setSearch(''); setSrchOpen(false); setNavActive('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+      onHome={() => { setSelTop(null); setSelSub(null); setActiveCat(null); setSearch(''); setSrchOpen(false); resetTools(); setNavActive('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
       onSearch={() => { setSrchOpen(s => !s); setNavActive('search') }}
       onCart={() => { setCartOpen(true); setNavActive('cart'); setTimeout(() => setNavActive('home'), 300) }}
       onDrawer={() => { setDrawer(d => !d); setNavActive('catalog') }}/>

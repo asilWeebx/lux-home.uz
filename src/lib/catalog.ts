@@ -51,3 +51,27 @@ export const buildCategories = (list: Product[]): Category[] => {
   })
   return [...map.values()]
 }
+
+/** The price a product is listed at: its cheapest variant, else its first unit. Null if the ERP sent none. */
+export const productPrice = (p: Product): number | null => {
+  const prices = (p.has_variants && p.variants?.length)
+    ? p.variants.map(v => v.price)
+    : [p.units?.[0]?.price]
+  const valid = prices.filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+  return valid.length ? Math.min(...valid) : null
+}
+
+export type SortMode = 'default' | 'cheap' | 'dear' | 'name'
+
+/** Sorts a copy; products without a price go last. 'default' keeps the ERP order. */
+export function sortProducts(list: Product[], mode: SortMode): Product[] {
+  if (mode === 'default') return list
+  if (mode === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name, 'uz'))
+  const dir = mode === 'cheap' ? 1 : -1
+  return [...list].sort((a, b) => {
+    const pa = productPrice(a), pb = productPrice(b)
+    if (pa == null) return pb == null ? 0 : 1
+    if (pb == null) return -1
+    return (pa - pb) * dir
+  })
+}

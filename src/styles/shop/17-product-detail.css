@@ -28,6 +28,13 @@
   transition: all .2s;
 }
 .detail-close-btn:hover { background: var(--sage-tint); color: var(--sage-deep); border-color: var(--sage-tint); }
+.detail-top-actions { display: flex; align-items: center; gap: 10px; }
+.detail-share-btn {
+  height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--bg-card); display: flex; align-items: center; gap: 6px;
+  color: var(--ink-soft); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s;
+}
+.detail-share-btn:hover, .detail-share-btn.copied { background: var(--sage-tint); color: var(--sage-deep); border-color: var(--sage-tint); }
 .detail-body {
   display: flex; justify-content: center; align-items: center;
   background: var(--bg); padding: 32px 28px 0; gap: 40px;
@@ -245,10 +252,15 @@
 }
 .detail-qty-btn:hover { background: var(--sage-tint); color: var(--sage-deep); }
 .detail-qty-num {
-  width: 42px; text-align: center; font-size: 16px; font-weight: 600;
-  border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft);
-  color: var(--ink);
+  width: 56px; height: 100%; text-align: center; font-size: 16px; font-weight: 600;
+  border: none; border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft);
+  border-radius: 0; background: transparent; outline: none; padding: 0;
+  color: var(--ink); font-family: inherit;
+  -moz-appearance: textfield;
 }
+.detail-qty-num::-webkit-outer-spin-button,
+.detail-qty-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.detail-qty-num:focus { background: var(--sage-tint); color: var(--sage-deep); }
 /* Og'irlik (kg) tovar — kasr miqdor kiritish */
 .detail-qty-wrap.weight { padding: 0 6px 0 12px; gap: 4px; }
 .detail-qty-input {

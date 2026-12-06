@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { IBox, IZoomIn } from '@/components/ui/icons'
+import { IBox, IShare, IZoomIn } from '@/components/ui/icons'
 import { media, similarProducts } from '@/lib/catalog'
 import { fmtQty, isWeightUnit, money } from '@/lib/format'
+import { productLink } from '@/lib/product-url'
 import type { CartItem, Product, Variant } from '@/lib/types'
 
 import { ImgLightbox } from './ImgLightbox'
 import { ProductItem, type AddToCart, type SetCartQty } from './ProductItem'
+import { QuantityInput } from './QuantityInput'
 
 export type AddVariantToCart = (p: Product, variant: Variant, qty: number, fromEl: HTMLElement | null) => void
 
@@ -60,6 +62,19 @@ export function ProductDetail({ product, onClose, onAdd, onAddVariant, cart, all
   const cartKey = hasVariants ? `${p.id}_v${variantId}` : `${p.id}_${unit?.unit_id ?? 'base'}`
   const inCart = cart.find(x => x.key === cartKey)?.qty || 0
   const out    = maxQty <= 0
+  // How much more can still go into the cart; never below the smallest amount the picker allows.
+  const room   = maxQty === Infinity ? Infinity
+    : isWeight ? Math.max(0.001, Math.round((maxQty - inCart) * 1000) / 1000)
+    : Math.max(1, maxQty - inCart)
+  const [copied, setCopied] = useState(false)
+  const share = async () => {
+    const url = productLink(p.id)
+    try {
+      if (navigator.share) { await navigator.share({ title: p.name, url }); return }
+      await navigator.clipboard.writeText(url)
+      setCopied(true); setTimeout(() => setCopied(false), 1600)
+    } catch { /* the customer closed the share sheet */ }
+  }
 
   const handleAdd = () => {
     if (out || added) return
@@ -85,7 +100,12 @@ export function ProductDetail({ product, onClose, onAdd, onAddVariant, cart, all
           </svg>
           Boshqa mahsulotlar
         </button>
-        <button className="detail-close-btn" onClick={onClose}>✕</button>
+        <div className="detail-top-actions">
+          <button className={'detail-share-btn' + (copied ? ' copied' : '')} onClick={share} aria-label="Ulashish">
+            <IShare s={15}/>{copied ? 'Havola nusxalandi' : 'Ulashish'}
+          </button>
+          <button className="detail-close-btn" onClick={onClose} aria-label="Yopish">✕</button>
+        </div>
       </div>
 
       <div className="detail-body">
@@ -159,15 +179,13 @@ export function ProductDetail({ product, onClose, onAdd, onAddVariant, cart, all
           <div className="detail-controls">
             {isWeight
               ? <div className="detail-qty-wrap weight">
-                  <input type="number" step="0.001" min="0" className="detail-qty-input"
-                    defaultValue="1" placeholder="0.5"
-                    onChange={e => setQty(+e.target.value || 0)}/>
+                  <QuantityInput className="detail-qty-input" value={qty} max={room} allowDecimal onCommit={setQty}/>
                   <span className="detail-qty-unit">{unit?.unit_name || 'kg'}</span>
                 </div>
               : <div className="detail-qty-wrap">
                   <button className="detail-qty-btn" onClick={() => setQty(q => Math.max(1, q - 1))}>−</button>
-                  <span className="detail-qty-num">{qty}</span>
-                  <button className="detail-qty-btn" onClick={() => setQty(q => maxQty === Infinity ? q + 1 : Math.min(q + 1, maxQty - inCart))}>+</button>
+                  <QuantityInput className="detail-qty-num" value={qty} max={room} onCommit={setQty}/>
+                  <button className="detail-qty-btn" onClick={() => setQty(q => Math.min(q + 1, room))}>+</button>
                 </div>}
             <button ref={addRef} className={'detail-add-btn' + (added ? ' btn-added' : '')} onClick={handleAdd} disabled={out}>
               {added

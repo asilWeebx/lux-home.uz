@@ -13,6 +13,46 @@
 .page-title span { color: var(--ink-faint); font-weight: 400; font-size: 17px; margin-left: 12px; font-family: var(--font-manrope), sans-serif; letter-spacing: -0.01em; }
 @media (max-width: 640px) { .page-title { scroll-margin-top: 170px; font-size: 28px; } }
 
+/* ── Catalog tools (saralash + narx) ─── */
+.catalog-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: -10px 0 28px; }
+.ct-select-wrap { position: relative; display: flex; align-items: center; }
+.ct-select {
+  height: 42px; padding: 0 36px 0 16px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg-card); color: var(--ink); font-size: 14px; font-weight: 600;
+  letter-spacing: -0.01em; cursor: pointer; -webkit-appearance: none; appearance: none;
+  transition: border-color .15s;
+}
+.ct-select:hover, .ct-select:focus { border-color: var(--sage); }
+.ct-caret { position: absolute; right: 14px; color: var(--ink-soft); pointer-events: none; display: flex; }
+.ct-price {
+  display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-card);
+  transition: border-color .15s;
+}
+.ct-price:focus-within { border-color: var(--sage); }
+.ct-price-label { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-right: 4px; }
+.ct-price input {
+  width: 84px; height: 30px; border: none; border-radius: 8px; background: var(--bg-muted);
+  padding: 0 8px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ink);
+}
+.ct-price input::placeholder { color: var(--ink-faint); font-weight: 500; }
+.ct-price input:focus { background: var(--sage-tint); }
+.ct-dash, .ct-cur { font-size: 13px; color: var(--ink-faint); }
+.ct-reset {
+  height: 42px; padding: 0 16px; border: none; border-radius: 12px;
+  background: var(--sage-tint); color: var(--sage-deep); font-size: 13px; font-weight: 600;
+  transition: background .15s;
+}
+.ct-reset:hover { background: var(--bg-soft); }
+.state-reset { margin-top: 14px; }
+@media (max-width: 640px) {
+  .catalog-tools { margin: -6px 0 22px; gap: 8px; }
+  .ct-select-wrap { flex: 1 1 auto; }
+  .ct-select { width: 100%; }
+  .ct-price { flex: 1 1 100%; order: 3; }
+  .ct-price input { flex: 1; width: 0; min-width: 0; }
+}
+
 /* ── Category Sections (Barchasi ko'rinishi) ─── */
 .cat-sections { display: flex; flex-direction: column; gap: 56px; }
 .cat-section { scroll-margin-top: 180px; }
