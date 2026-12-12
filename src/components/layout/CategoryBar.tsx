@@ -18,12 +18,16 @@ type Props = {
   onChip: (id: number) => void
   onPickSub: (topId: number, subId: number) => void
   setSelSub: (id: number | null) => void
+  /** How many products are new; the "Yangi" chip shows only when some are. */
+  newCount: number
+  newOnly: boolean
+  onNew: () => void
 }
 
 type SubDropdown = { catId: number; top: number; left: number }
 
 // ── Category bar (top), its sub-category dropdown and the sub-category bar ──
-export function CategoryBar({ cats, topCats, subCats, selTop, selSub, displayActiveCat, catImgs, onChip, onPickSub, setSelSub }: Props) {
+export function CategoryBar({ cats, topCats, subCats, selTop, selSub, displayActiveCat, catImgs, onChip, onPickSub, setSelSub, newCount, newOnly, onNew }: Props) {
   const [catStuck, setCatStuck] = useState(false)
   const catSentinelRef = useRef<HTMLDivElement>(null)
   const [subDropdown, setSubDropdown] = useState<SubDropdown | null>(null)
@@ -73,9 +77,15 @@ export function CategoryBar({ cats, topCats, subCats, selTop, selSub, displayAct
     {topCats.length > 0 && (
       <nav className={'cat-bar' + (catStuck ? ' cat-bar-stuck' : '')}>
         <div className="cat-bar-inner">
+          {newCount > 0 && (
+            <button className={'cat-chip cat-chip-new' + (newOnly ? ' active' : '')} onClick={onNew}>
+              <span className="cat-chip-new-icon">NEW</span>
+              Yangi
+              <span className="cat-chip-count">{newCount}</span>
+            </button>)}
           {topCats.map(c => (
             <button key={c.id} ref={el => { if (el) chipRefs.current[c.id] = el }}
-              className={'cat-chip' + ((selTop === c.id || (selTop === null && displayActiveCat === String(c.id)) || (subDropdown && subDropdown.catId === c.id)) ? ' active' : '')} onClick={() => onChip(c.id)}>
+              className={'cat-chip' + ((selTop === c.id || (selTop === null && !newOnly && displayActiveCat === String(c.id)) || (subDropdown && subDropdown.catId === c.id)) ? ' active' : '')} onClick={() => onChip(c.id)}>
               {catImgs[c.id] && <img className="cat-chip-thumb" src={media(catImgs[c.id])} alt=""/>}
               {c.name}
               {cats.some(sc => sc.parentId === c.id) && <span className={'cat-chip-arrow' + (subDropdown && subDropdown.catId === c.id ? ' open' : '')}

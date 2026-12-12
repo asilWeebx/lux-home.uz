@@ -1,0 +1,41 @@
+/* ── New products: "NEW" badge on cards, "Yangi" chip and drawer item ── */
+.new-badge {
+  /* The red "NEW" sticker (public/new-badge.svg), top-right of the photo. */
+  position: absolute; top: 7px; right: 4px; z-index: 3;
+  width: clamp(74px, 50%, 124px); height: auto;
+  pointer-events: none; user-select: none;
+  filter: drop-shadow(0 2px 4px rgba(45,33,31,0.12));
+}
+/* Product images zoom on hover; the sticker should stay put (it's a sibling, so it does). */
+.product-item .product-img-wrap img.new-badge { width: clamp(74px, 50%, 124px); height: auto; object-fit: contain; transform: none; }
+/* Its corner is taken: the zoom button and the cart count move out of the way. */
+.product-item.is-new .card-zoom-btn { top: auto; bottom: 10px; }
+.product-item.is-new .in-cart-dot { right: auto; left: 12px; }
+
+.cat-chip-new-icon, .dc-new-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #e3101d; color: #fff;
+  font-size: 11px; font-weight: 800; letter-spacing: .05em;
+  font-family: var(--font-manrope), sans-serif;
+}
+.cat-chip-new-icon {
+  width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(45,33,31,0.08);
+  transition: width 0.22s cubic-bezier(0.22, 0.61, 0.36, 1), height 0.22s cubic-bezier(0.22, 0.61, 0.36, 1), font-size 0.22s;
+}
+.cat-bar-stuck .cat-chip-new-icon { width: 28px; height: 28px; border-radius: 8px; font-size: 8px; }
+.dc-new-icon { font-size: 9px; }
+
+.cat-chip-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: #fde3e4; color: #e3101d;
+  font-size: 11px; font-weight: 700; margin-left: -4px;
+  font-family: var(--font-manrope), sans-serif;
+}
+.cat-chip.active .cat-chip-count { background: rgba(255,255,255,0.18); color: #fff; }
+
+@media (max-width: 640px) {
+  .cat-chip-new-icon { width: 44px; height: 44px; }
+  .cat-bar-stuck .cat-chip-new-icon { width: 26px; height: 26px; }
+}

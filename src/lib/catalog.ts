@@ -75,3 +75,21 @@ export function sortProducts(list: Product[], mode: SortMode): Product[] {
     return (pa - pb) * dir
   })
 }
+
+/** A product counts as new for this many days after it was added in the ERP. */
+export const NEW_PRODUCT_DAYS = 5
+
+/** When the product was added (ms), or null if the ERP didn't say. */
+export const addedAt = (p: Product): number | null => {
+  const t = p.created_at ? Date.parse(p.created_at) : NaN
+  return Number.isFinite(t) ? t : null
+}
+
+export const isNewProduct = (p: Product, now: number) => {
+  const t = addedAt(p)
+  return t != null && now - t < NEW_PRODUCT_DAYS * 86_400_000
+}
+
+/** Newest first; products without a date go last. */
+export const newestFirst = (list: Product[]) =>
+  [...list].sort((a, b) => (addedAt(b) ?? -Infinity) - (addedAt(a) ?? -Infinity))

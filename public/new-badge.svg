@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120" width="220" height="120">
+  <!-- "NEW" sticker for products added in the last few days: a red brush
+       stroke with burst lines. Letters are shapes, not text, so it looks the
+       same whatever fonts the phone has. -->
+  <g transform="rotate(-10 100 62)">
+    <!-- shadow under the stroke -->
+    <path fill="#000" opacity=".18" transform="translate(3 5)"
+      d="M24 36 L62 31 L112 33 L160 29 L178 32 L171 40 L183 47 L173 55 L185 63 L174 71 L181 81 L166 88 L120 92 L72 93 L27 95 L33 86 L20 78 L31 70 L16 62 L29 54 L18 46 L31 40 Z"/>
+    <!-- brush stroke -->
+    <path fill="#e3101d"
+      d="M24 36 L62 31 L112 33 L160 29 L178 32 L171 40 L183 47 L173 55 L185 63 L174 71 L181 81 L166 88 L120 92 L72 93 L27 95 L33 86 L20 78 L31 70 L16 62 L29 54 L18 46 L31 40 Z"/>
+    <!-- dry-brush streaks -->
+    <path fill="none" stroke="#b80a14" stroke-width="2" stroke-linecap="round" opacity=".55"
+      d="M40 39 L150 36 M36 88 L140 86 M60 34 L95 35"/>
+    <!-- letters -->
+    <g fill="#fff" transform="translate(6 0) skewX(-12)">
+      <path transform="translate(1.5 2)" fill="#7a0710" opacity=".45"
+        d="M50 80 L50 42 L61 42 L72 63 L72 42 L82 42 L82 80 L71 80 L60 59 L60 80 Z M88 42 L115 42 L115 51 L99 51 L99 57 L113 57 L113 65 L99 65 L99 71 L115 71 L115 80 L88 80 Z M119 42 L130 42 L134 63 L138 46 L145 46 L149 63 L153 42 L164 42 L155 80 L145 80 L141.5 64 L138 80 L128 80 Z"/>
+      <path d="M50 80 L50 42 L61 42 L72 63 L72 42 L82 42 L82 80 L71 80 L60 59 L60 80 Z M88 42 L115 42 L115 51 L99 51 L99 57 L113 57 L113 65 L99 65 L99 71 L115 71 L115 80 L88 80 Z M119 42 L130 42 L134 63 L138 46 L145 46 L149 63 L153 42 L164 42 L155 80 L145 80 L141.5 64 L138 80 L128 80 Z"/>
+    </g>
+  </g>
+  <!-- burst lines -->
+  <g stroke="#e3101d" stroke-width="7" stroke-linecap="round">
+    <path d="M178 22 L190 5"/>
+    <path d="M190 33 L210 20"/>
+    <path d="M194 47 L215 44"/>
+  </g>
+</svg>

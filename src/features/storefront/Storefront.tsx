@@ -20,10 +20,11 @@ import { DEMO_BANNERS } from '@/config/store'
 import { api } from '@/lib/api'
 import { useBackClose } from '@/lib/back-close'
 import { NO_STOCK_LIMIT, cartStore, reconcileCart } from '@/lib/cart-store'
-import { buildCategories, isOutOfStock, media, productPrice, searchSuggestions, sortProducts, type SortMode } from '@/lib/catalog'
+import { buildCategories, isNewProduct, isOutOfStock, media, newestFirst, productPrice, searchSuggestions, sortProducts, type SortMode } from '@/lib/catalog'
 import { clearCustomer, saveCustomer, useCustomer } from '@/lib/customer-store'
 import { groupTotal, isWeightUnit } from '@/lib/format'
 import { magicOrb } from '@/lib/magic-orb'
+import { NewProductsContext, useNow } from '@/lib/new-products'
 import { closeProduct, openProduct, useOpenProductId } from '@/lib/product-url'
 import type {
   Banner, Customer, InitialData, OrderForm, PlacedOrder, Product,
@@ -45,6 +46,8 @@ export function Storefront({ initial }: { initial: InitialData }) {
   const [search,    setSearch]   = useState('')
   const [selTop,    setSelTop]   = useState<number | null>(null)
   const [selSub,    setSelSub]   = useState<number | null>(null)
+  // "Yangi" chip: only products added in the ERP in the last few days.
+  const [newOnly,   setNewOnly]  = useState(false)
 
   // Saved in localStorage (lux_cart) and re-checked against the catalog below.
   const { value: cart, ready: cartReady } = useSyncExternalStore(cartStore.subscribe, cartStore.getSnapshot, cartStore.getServerSnapshot)
@@ -83,6 +86,8 @@ export function Storefront({ initial }: { initial: InitialData }) {
   const showImages = catalog.show_images !== false
   const catImgs = useMemo(() => Object.fromEntries((catalog.category_images || []).map(c => [c.id, c.image])) as Record<number, string>, [catalog])
   const cats = useMemo(() => buildCategories(products), [products])
+  const now = useNow(initial.renderedAt)
+  const newIds = useMemo(() => new Set(products.filter(p => isNewProduct(p, now)).map(p => p.id)), [products, now])
 
   // Store info and top products the server couldn't load, the browser loads, as the old site did.
   useEffect(() => {
@@ -159,6 +164,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
 
   const filtered = useMemo(() => {
     let l = products
+    if (newOnly)     l = l.filter(p => newIds.has(p.id))
     if (selSub)      l = l.filter(p => p.category_id === selSub)
     else if (selTop) l = l.filter(p => p.category_id === selTop || p.category_parent_id === selTop)
     if (search)      l = l.filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
@@ -168,8 +174,9 @@ export function Storefront({ initial }: { initial: InitialData }) {
       const price = productPrice(p)
       return price != null && (lo == null || price >= lo) && (hi == null || price <= hi)
     })
-    return sortProducts(l, sort)
-  }, [products, selTop, selSub, search, priceMin, priceMax, sort])
+    // New products: newest first unless the shopper picked another order.
+    return newOnly && sort === 'default' ? newestFirst(l) : sortProducts(l, sort)
+  }, [products, newOnly, newIds, selTop, selSub, search, priceMin, priceMax, sort])
 
   // Qidiruv aniq mos kelmasa — nom/kategoriya so'zlari ustma-ust tushgan mahsulotlarni taklif qilamiz
   const searchFallback = useMemo(() => {
@@ -181,14 +188,14 @@ export function Storefront({ initial }: { initial: InitialData }) {
   // (scroll qilganda cat-bar'da tegishli kategoriya avtomatik yoritiladi)
   const groupedSections = useMemo(() => {
     // Sorted or price-filtered: one flat list, so "cheapest first" means the whole catalog.
-    if (selTop !== null || search || toolsActive || topCats.length === 0) return null
+    if (newOnly || selTop !== null || search || toolsActive || topCats.length === 0) return null
     const byCat = new Map<number, Product[]>(topCats.map(c => [c.id, []]))
     filtered.forEach(p => {
       const topId = p.category_parent_id || p.category_id
       if (topId != null && byCat.has(topId)) byCat.get(topId)!.push(p)
     })
     return topCats.map(c => ({ cat: c, items: byCat.get(c.id) || [] })).filter(g => g.items.length > 0)
-  }, [filtered, topCats, selTop, search, toolsActive])
+  }, [filtered, topCats, newOnly, selTop, search, toolsActive])
 
   useEffect(() => {
     if (!groupedSections || groupedSections.length === 0) return
@@ -210,13 +217,20 @@ export function Storefront({ initial }: { initial: InitialData }) {
 
   const goToCat = (id: number) => {
     if (selTop !== null) { setSelTop(null); setSelSub(null) }
+    setNewOnly(false)
     if (toolsActive) resetTools()   // category sections exist only in the unsorted view
     setActiveCat(String(id))
     setScrollReq(r => ({ id, n: (r?.n ?? 0) + 1 }))
   }
 
   const pickSub = (topId: number, subId: number) => {
-    setSelTop(topId); setSelSub(subId)
+    setSelTop(topId); setSelSub(subId); setNewOnly(false)
+    pageTitleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  // The "Yangi" chip toggles; on, it replaces any category choice.
+  const toggleNew = () => {
+    setNewOnly(on => !on); setSelTop(null); setSelSub(null)
     pageTitleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -284,14 +298,14 @@ export function Storefront({ initial }: { initial: InitialData }) {
     } catch (e) { alert((e as Error).message) } finally { setSubbing(false) }
   }
 
-  const catName = (selSub || selTop) ? cats.find(c => c.id === (selSub || selTop))?.name : null
+  const catName = newOnly ? 'Yangi mahsulotlar' : (selSub || selTop) ? cats.find(c => c.id === (selSub || selTop))?.name : null
 
   const showDetail = (p: Product) => openProduct(p.id)
 
   const item = (p: Product) => <ProductItem key={p.id} p={p} onAdd={addToCart} setQty={updQty} cart={cart} showImages={showImages}
     onDetail={showDetail}/>
 
-  return <div>
+  return <NewProductsContext.Provider value={newIds}><div>
 
     {/* ── Header ──────────────────────────────────────────── */}
     <Header storeName={info?.store} search={search} setSearch={setSearch} srchOpen={srchOpen} setSrchOpen={setSrchOpen}
@@ -301,7 +315,8 @@ export function Storefront({ initial }: { initial: InitialData }) {
     <BannerCarousel banners={banners}/>
 
     <CategoryBar cats={cats} topCats={topCats} subCats={subCats} selTop={selTop} selSub={selSub}
-      displayActiveCat={displayActiveCat} catImgs={catImgs} onChip={goToCat} onPickSub={pickSub} setSelSub={setSelSub}/>
+      displayActiveCat={displayActiveCat} catImgs={catImgs} onChip={goToCat} onPickSub={pickSub} setSelSub={setSelSub}
+      newCount={newIds.size} newOnly={newOnly} onNew={toggleNew}/>
 
     {/* ── Page body ───────────────────────────────────────── */}
     <main className="page-body">
@@ -315,7 +330,7 @@ export function Storefront({ initial }: { initial: InitialData }) {
         setPriceMin={setPriceMin} setPriceMax={setPriceMax} onReset={resetTools} active={toolsActive}/>}
 
       {/* Top tovarlar (tavsiya) — faqat bosh sahifada (filtr/qidiruvsiz) */}
-      {!loading && !error && !search && !toolsActive && selTop == null && selSub == null && topProducts.length > 0 && (
+      {!loading && !error && !search && !toolsActive && !newOnly && selTop == null && selSub == null && topProducts.length > 0 && (
         <div className="top-rail-wrap">
           <div className="top-rail-head">
             <h2>Top tovarlar</h2>
@@ -409,16 +424,17 @@ export function Storefront({ initial }: { initial: InitialData }) {
     <CategoryDrawer
       open={drawerOpen} onClose={() => setDrawer(false)}
       cats={cats} selTop={selTop} selSub={selSub} catImgs={catImgs}
-      onSelect={(top, sub) => { setSelTop(top); setSelSub(sub); setNavActive('home') }}/>
+      onSelect={(top, sub) => { setSelTop(top); setSelSub(sub); setNewOnly(false); setNavActive('home') }}
+      newCount={newIds.size} newOnly={newOnly} onNew={() => { if (!newOnly) toggleNew(); setNavActive('home') }}/>
 
     {/* ── Bottom Nav ────────────────────────── */}
     <BottomNav
       active={navActive}
       count={count}
       cartIconRef={navCartRef}
-      onHome={() => { setSelTop(null); setSelSub(null); setActiveCat(null); setSearch(''); setSrchOpen(false); resetTools(); setNavActive('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+      onHome={() => { setSelTop(null); setSelSub(null); setNewOnly(false); setActiveCat(null); setSearch(''); setSrchOpen(false); resetTools(); setNavActive('home'); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
       onSearch={() => { setSrchOpen(s => !s); setNavActive('search') }}
       onCart={() => { setCartOpen(true); setNavActive('cart'); setTimeout(() => setNavActive('home'), 300) }}
       onDrawer={() => { setDrawer(d => !d); setNavActive('catalog') }}/>
-  </div>
+  </div></NewProductsContext.Provider>
 }

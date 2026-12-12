@@ -74,7 +74,7 @@ const pickProduct = (p: Product): Product => ({
   category_parent_id: p.category_parent_id, category_parent_name: p.category_parent_name,
   image: p.image, stock_type: p.stock_type, stock: p.stock, in_stock: p.in_stock,
   has_variants: p.has_variants, variants: (p.variants || []).map(pickVariant), units: (p.units || []).map(pickUnit),
-  discount_percent: p.discount_percent,
+  discount_percent: p.discount_percent, created_at: p.created_at ?? null,
 })
 
 /**
@@ -96,5 +96,6 @@ export async function loadInitialData(): Promise<InitialData> {
     catalog: { results: (catalog.value.results || []).map(pickProduct), show_images: catalog.value.show_images, category_images: catalog.value.category_images || [] },
     info: info.status === 'fulfilled' ? info.value : null,
     topIds: top.status === 'fulfilled' ? (top.value.product_ids || []) : null,
+    renderedAt: Date.now(),
   }
 }

@@ -13,10 +13,13 @@ type Props = {
   selSub: number | null
   onSelect: (top: number, sub: number | null) => void
   catImgs: Record<number, string>
+  newCount: number
+  newOnly: boolean
+  onNew: () => void
 }
 
 // ── CategoryDrawer ────────────────────────────────────────────────────
-export function CategoryDrawer({ open, onClose, cats, selTop, selSub, onSelect, catImgs }: Props) {
+export function CategoryDrawer({ open, onClose, cats, selTop, selSub, onSelect, catImgs, newCount, newOnly, onNew }: Props) {
   const [q, setQ] = useState('')
   const [exp, setExp] = useState<Record<number, boolean>>({})
   const ql = q.trim().toLowerCase()
@@ -36,6 +39,14 @@ export function CategoryDrawer({ open, onClose, cats, selTop, selSub, onSelect, 
         </div>
       </div>
       <div className="cat-drawer-list">
+        {newCount > 0 && !ql && (
+          <div className="drawer-cat-item">
+            <button className={'drawer-cat-btn' + (newOnly ? ' dc-active' : '')} onClick={() => { onNew(); onClose() }}>
+              <span className="dc-thumb dc-new-icon">NEW</span>
+              <span className="dc-label">Yangi mahsulotlar</span>
+              <span className="cat-chip-count">{newCount}</span>
+            </button>
+          </div>)}
         {tops.map(t => {
           const subs = childrenOf(t.id)
           const parentActive = selTop === t.id && selSub == null

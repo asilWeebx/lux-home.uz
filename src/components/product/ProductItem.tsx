@@ -5,6 +5,7 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { IBox, ICaret, IZoomIn } from '@/components/ui/icons'
 import { media } from '@/lib/catalog'
 import { isWeightUnit, money } from '@/lib/format'
+import { useIsNewProduct } from '@/lib/new-products'
 import type { CartItem, Product, Unit } from '@/lib/types'
 
 import { ImgLightbox } from './ImgLightbox'
@@ -32,6 +33,7 @@ export function ProductItem({ p, onAdd, setQty, cart, showImages, onDetail }: Pr
   const [unitId, setUnitId] = useState(_firstAvail?.unit_id ?? null)
   const [added, setAdded]   = useState(false)
   const [zoomOpen, setZoomOpen] = useState(false)
+  const isNew = useIsNewProduct(p.id)
   const addBtnRef = useRef<HTMLButtonElement>(null)
 
   const unit   = !hasVariants ? (p.units?.find(u => u.unit_id === unitId) || p.units?.[0]) : null
@@ -61,7 +63,7 @@ export function ProductItem({ p, onAdd, setQty, cart, showImages, onDetail }: Pr
   }
 
   return (
-    <div className="product-item fade-up" onClick={() => onDetail(p)}>
+    <div className={'product-item fade-up' + (isNew ? ' is-new' : '')} onClick={() => onDetail(p)}>
       {/* Image */}
       <div className="product-img-wrap">
         {showImages && p.image
@@ -72,6 +74,7 @@ export function ProductItem({ p, onAdd, setQty, cart, showImages, onDetail }: Pr
             onClick={e => { e.stopPropagation(); setZoomOpen(true) }}><IZoomIn s={15}/></button>)}
         {out && <div className="stock-out-overlay"><span className="stock-out-tag">Tugadi</span></div>}
         {inCart > 0 && <div className="in-cart-dot">{inCart}</div>}
+        {isNew && <img className="new-badge" src="/new-badge.svg" alt="Yangi" width={220} height={120} draggable={false}/>}
       </div>
 
       {/* Name */}

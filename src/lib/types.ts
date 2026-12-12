@@ -44,6 +44,8 @@ export type Product = {
   variants: Variant[]
   units: Unit[]
   discount_percent: number
+  /** When the product was added in the ERP (ISO time, +05:00). */
+  created_at?: string | null
 }
 
 export type CategoryImage = { id: number; image: string }
@@ -157,4 +159,6 @@ export type InitialData = {
   catalog: ProductsResponse
   info: StoreInfo | null
   topIds: number[] | null
+  /** Server time the page was rendered at (ms), so "new" badges hydrate the same. */
+  renderedAt: number
 }
